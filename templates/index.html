@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>C Compiler Analyzer</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['Fira Code', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+
+    <!-- Treant CSS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/treant-js/1.0/Treant.css">
+
+    <!-- jQuery (Required) -->
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+
+    <!-- Raphael -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/raphael/2.3.0/raphael.min.js"></script>
+
+    <!-- Treant -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/treant-js/1.0/Treant.min.js"></script>
+
+    <script src="https://unpkg.com/cytoscape@3.28.0/dist/cytoscape.min.js"></script>
+    <!-- Three.js + OrbitControls for the 3-D CPG view -->
+    <script src="https://unpkg.com/three@0.128.0/build/three.min.js"></script>
+    <script src="https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <!-- jsPDF & AutoTable for PDF Export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+</head>
+
+<body class="bg-[#05060b] text-slate-300 min-h-screen px-4 py-8 md:px-8 font-sans selection:bg-indigo-500 selection:text-white">
+
+    <header class="text-center mb-10">
+        <div class="flex items-center justify-center gap-3 mb-2">
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/10 border border-indigo-500/30 text-indigo-400 uppercase tracking-widest font-mono">
+                Static Analysis Suite
+            </span>
+        </div>
+        <h1 class="text-3xl md:text-5xl font-extrabold tracking-tight bg-gradient-to-r from-violet-400 via-indigo-400 to-blue-400 bg-clip-text text-transparent inline-block pb-2 relative after:content-[''] after:block after:w-24 after:h-1 after:bg-gradient-to-r after:from-indigo-500 after:to-blue-500 after:mx-auto after:mt-3 after:rounded-full after:shadow-lg after:shadow-indigo-500/50 uppercase">
+            C Compiler Analyzer
+        </h1>
+    </header>
+
+    <main class="max-w-7xl mx-auto flex flex-col lg:flex-row gap-8 items-start">
+
+        <!-- LEFT PANEL (IDE Editor & Action Console) -->
+        <section class="w-full lg:w-[35%] bg-slate-900/30 backdrop-blur-xl border border-slate-800/60 rounded-2xl p-6 shadow-2xl flex flex-col gap-5">
+            <div class="flex items-center justify-between">
+                <h2 class="text-md font-bold text-slate-100 flex items-center gap-2.5 before:content-[''] before:block before:w-1 before:h-4 before:bg-indigo-500 before:rounded-full before:shadow-md before:shadow-indigo-500/50">
+                    C Source Code
+                </h2>
+                <div class="flex gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-slate-800"></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-slate-800"></span>
+                </div>
+            </div>
+
+            <!-- IDE Window Frame -->
+            <div class="flex flex-col w-full bg-[#06060c] border border-slate-800/80 rounded-xl overflow-hidden shadow-2xl">
+                <div class="flex items-center justify-between px-4 py-2.5 bg-slate-950/45 border-b border-slate-900/60">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 rounded-full bg-rose-500/80"></span>
+                        <span class="w-2.5 h-2.5 rounded-full bg-amber-500/80"></span>
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500/80"></span>
+                        <span class="text-[11px] text-slate-400 font-mono ml-2">main.c</span>
+                    </div>
+                    <span class="text-[9px] bg-slate-800/80 text-slate-400 px-1.5 py-0.5 rounded font-mono font-semibold">C99</span>
+                </div>
+                <textarea id="code" placeholder="Enter C Program Here..." class="w-full h-[500px] p-5 bg-transparent text-slate-100 font-mono text-sm resize-none outline-none focus:ring-0 border-none leading-relaxed"></textarea>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3">
+                <button onclick="analyzeCode()" class="flex-1 py-3 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-semibold rounded-xl shadow-lg shadow-indigo-600/10 hover:shadow-indigo-500/20 active:scale-[0.98] transition-all duration-150 flex items-center justify-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    Analyze Code
+                </button>
+                <button onclick="exportPDF()" class="flex-1 py-3 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold rounded-xl border border-slate-700/60 shadow-lg active:scale-[0.98] transition-all duration-150 flex items-center justify-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    Export PDF
+                </button>
+            </div>
+
+            <div id="syntaxResult" class="hidden p-4 bg-emerald-950/20 border border-emerald-500/30 rounded-xl text-emerald-400 font-medium text-sm"></div>
+        </section>
+
+        <!-- RIGHT PANEL (Analysis Tabs) -->
+        <section class="w-full lg:w-[65%] bg-slate-900/30 backdrop-blur-xl border border-slate-800/60 rounded-2xl p-6 shadow-2xl flex flex-col gap-6">
+            
+            <!-- Dashboard Main Tabs -->
+            <div class="flex border-b border-slate-800/80 mb-2 gap-1 overflow-x-auto pb-px">
+                <button class="tab-btn active border-b-2 border-indigo-500 text-slate-100 font-semibold px-4 py-2.5 text-sm transition-all duration-150 whitespace-nowrap" onclick="switchTab('lexical')">Lexical & Syntax</button>
+                <button class="tab-btn text-slate-400 hover:text-slate-200 font-medium px-4 py-2.5 text-sm transition-all duration-150 whitespace-nowrap" onclick="switchTab('ir')">Intermediate Representation</button>
+                <button class="tab-btn text-slate-400 hover:text-slate-200 font-medium px-4 py-2.5 text-sm transition-all duration-150 whitespace-nowrap" onclick="switchTab('graphs')">Visual Graphs</button>
+                <button class="tab-btn text-slate-400 hover:text-slate-200 font-medium px-4 py-2.5 text-sm transition-all duration-150 whitespace-nowrap" onclick="switchTab('cpg')">CPG Explorer</button>
+            </div>
+
+            <!-- TAB 1: LEXICAL & SYNTAX -->
+            <div id="tab-lexical" class="tab-content flex flex-col gap-6">
+                <!-- Complexity High-Tech Box -->
+                <div class="w-full flex items-center justify-between p-5 bg-indigo-500/5 border border-indigo-500/20 rounded-xl">
+                    <div class="flex items-center gap-3.5">
+                        <div class="w-10 h-10 rounded-lg bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-indigo-400 shadow-md">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-semibold text-slate-200">Cyclomatic Complexity</h3>
+                            <p class="text-[11px] text-slate-500">Static control flow logic density</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <div class="flex flex-col items-end">
+                            <span id="complexityValue" class="text-2xl font-extrabold text-indigo-400 font-mono tracking-tight">-</span>
+                            <span id="complexityRating" class="text-[10px] font-semibold px-2 py-0.5 rounded-full mt-1 bg-slate-800 text-slate-400 border border-slate-700/50">N/A</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <h2 class="text-md font-bold text-slate-100 flex items-center gap-2.5 before:content-[''] before:block before:w-1 before:h-4 before:bg-indigo-500 before:rounded-full before:shadow-md before:shadow-indigo-500/50 mb-3">
+                        Lexical Analysis (Tokens)
+                    </h2>
+                    <div class="overflow-hidden bg-slate-950/20 border border-slate-800/60 rounded-xl shadow-inner">
+                        <div class="max-h-[300px] overflow-y-auto custom-scrollbar">
+                            <table id="tokenTable" class="w-full border-collapse separate border-spacing-0">
+                                <thead class="sticky top-0 bg-slate-950 z-10">
+                                    <tr class="bg-indigo-500/10 text-indigo-300">
+                                        <th class="border-b border-slate-850 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider">Line</th>
+                                        <th class="border-b border-slate-850 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider">Lexeme</th>
+                                        <th class="border-b border-slate-850 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider">Token Type</th>
+                                        <th class="border-b border-slate-850 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider">Category</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-800/40"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <h2 class="text-md font-bold text-slate-100 flex items-center gap-2.5 before:content-[''] before:block before:w-1 before:h-4 before:bg-indigo-500 before:rounded-full before:shadow-md before:shadow-indigo-500/50 mb-3">
+                        Symbol Table
+                    </h2>
+                    <div class="overflow-hidden bg-slate-950/20 border border-slate-800/60 rounded-xl shadow-inner">
+                        <div class="max-h-[250px] overflow-y-auto custom-scrollbar">
+                            <table id="symbolTable" class="w-full border-collapse separate border-spacing-0">
+                                <thead class="sticky top-0 bg-slate-950 z-10">
+                                    <tr class="bg-indigo-500/10 text-indigo-300">
+                                        <th class="border-b border-slate-850 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider">Identifier</th>
+                                        <th class="border-b border-slate-850 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider">Data Type</th>
+                                        <th class="border-b border-slate-850 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider">Line</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-800/40"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: INTERMEDIATE REPRESENTATION -->
+            <div id="tab-ir" class="tab-content hidden flex-col gap-6">
+                <div>
+                    <h2 class="text-md font-bold text-slate-100 flex items-center gap-2.5 before:content-[''] before:block before:w-1 before:h-4 before:bg-indigo-500 before:rounded-full before:shadow-md before:shadow-indigo-500/50 mb-3">
+                        Three Address Code (TAC)
+                    </h2>
+                    <pre id="tacOutput" class="code-display w-full min-h-[90px] p-5 bg-black/40 border border-slate-800/60 rounded-xl text-emerald-400 font-mono text-sm overflow-x-auto shadow-inner"></pre>
+                </div>
+
+                <div>
+                    <h2 class="text-md font-bold text-slate-100 flex items-center gap-2.5 before:content-[''] before:block before:w-1 before:h-4 before:bg-indigo-500 before:rounded-full before:shadow-md before:shadow-indigo-500/50 mb-3">
+                        DAG Optimization (CSE)
+                    </h2>
+                    <pre id="dagOutput" class="code-display w-full min-h-[90px] p-5 bg-black/40 border border-slate-800/60 rounded-xl text-emerald-400 font-mono text-sm overflow-x-auto shadow-inner"></pre>
+                </div>
+
+                <div>
+                    <h2 class="text-md font-bold text-slate-100 flex items-center gap-2.5 before:content-[''] before:block before:w-1 before:h-4 before:bg-indigo-500 before:rounded-full before:shadow-md before:shadow-indigo-500/50 mb-3">
+                        Quadruples Table
+                    </h2>
+                    <div class="overflow-hidden bg-slate-950/20 border border-slate-800/60 rounded-xl shadow-inner">
+                        <div class="max-h-[300px] overflow-y-auto custom-scrollbar">
+                            <table id="quadruplesTable" class="w-full border-collapse separate border-spacing-0">
+                                <thead class="sticky top-0 bg-slate-950 z-10">
+                                    <tr class="bg-indigo-500/10 text-indigo-300">
+                                        <th class="border-b border-slate-850 px-4 py-3 text-center text-xs font-semibold uppercase tracking-wider">Operation</th>
+                                        <th class="border-b border-slate-850 px-4 py-3 text-center text-xs font-semibold uppercase tracking-wider">Argument 1</th>
+                                        <th class="border-b border-slate-850 px-4 py-3 text-center text-xs font-semibold uppercase tracking-wider">Argument 2</th>
+                                        <th class="border-b border-slate-850 px-4 py-3 text-center text-xs font-semibold uppercase tracking-wider">Result</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-800/40"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 3: VISUAL GRAPHS -->
+            <div id="tab-graphs" class="tab-content hidden flex-col gap-6">
+                <div>
+                    <h2 class="text-md font-bold text-slate-100 flex items-center gap-2.5 before:content-[''] before:block before:w-1 before:h-4 before:bg-indigo-500 before:rounded-full before:shadow-md before:shadow-indigo-500/50 mb-3">
+                        Abstract Syntax Tree (AST)
+                    </h2>
+                    <div id="ast-tree" class="w-full min-h-[500px] max-h-[800px] overflow-auto bg-black/40 border border-slate-800/60 rounded-xl p-6 shadow-inner"></div>
+                </div>
+
+                <div>
+                    <h2 class="text-md font-bold text-slate-100 flex items-center gap-2.5 before:content-[''] before:block before:w-1 before:h-4 before:bg-indigo-500 before:rounded-full before:shadow-md before:shadow-indigo-500/50 mb-3">
+                        Control Flow Graph (CFG)
+                    </h2>
+                    <div id="cfgGraph" class="mermaid w-full min-h-[500px] bg-black/40 border border-slate-800/60 rounded-xl p-6 shadow-inner overflow-auto"></div>
+                </div>
+
+                <div>
+                    <h2 class="text-md font-bold text-slate-100 flex items-center gap-2.5 before:content-[''] before:block before:w-1 before:h-4 before:bg-indigo-500 before:rounded-full before:shadow-md before:shadow-indigo-500/50 mb-3">
+                        Data Flow Graph (DFG)
+                    </h2>
+                    <div id="dfgGraph" class="graph-container w-full min-h-[500px] bg-black/40 border border-slate-800/60 rounded-xl p-6 shadow-inner overflow-auto"></div>
+                </div>
+            </div>
+
+            <!-- TAB 4: CPG EXPLORER -->
+            <div id="tab-cpg" class="tab-content hidden flex-col gap-6">
+                <div>
+                    <h2 class="text-md font-bold text-slate-100 flex items-center gap-2.5 before:content-[''] before:block before:w-1 before:h-4 before:bg-indigo-500 before:rounded-full before:shadow-md before:shadow-indigo-500/50 mb-2">
+                        Code Property Graph (CPG)
+                    </h2>
+                    
+                    <!-- tab buttons -->
+                    <div class="cpg-tab-bar flex gap-2 p-1 bg-slate-950/40 rounded-lg w-fit border border-slate-800/60 my-4">
+                        <button class="cpg-tab active px-4 py-2 rounded-md font-semibold text-xs transition-all duration-200 text-slate-400 hover:text-slate-200" id="btnCpg2d" onclick="switchCpgView('2d')">2D Graph</button>
+                        <button class="cpg-tab px-4 py-2 rounded-md font-semibold text-xs transition-all duration-200 text-slate-400 hover:text-slate-200" id="btnCpg3d" onclick="switchCpgView('3d')">3D Three.js</button>
+                    </div>
+
+                    <!-- 2-D Cytoscape -->
+                    <div id="cpgGraph" class="graph-container w-full min-h-[500px] bg-black/40 border border-slate-800/60 rounded-xl p-6 shadow-inner overflow-auto"></div>
+
+                    <!-- 3-D Three.js (hidden until tab clicked) -->
+                    <div id="cpgGraph3d" class="hidden w-full h-[620px] bg-[#06060f] border border-slate-800/60 rounded-xl overflow-hidden shadow-2xl relative"></div>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+    <!-- Mermaid UMD build — synchronously available as window.mermaid -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <script>
+        mermaid.initialize({ startOnLoad: false, theme: 'dark' });
+        window.mermaid = mermaid;
+    </script>
+
+</body>
+
+</html>
